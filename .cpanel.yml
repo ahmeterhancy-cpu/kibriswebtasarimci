@@ -23,6 +23,11 @@ deployment:
     - /bin/echo "===== DEPLOY BASLADI =====" > /home/kibr4830/deploy-son.log 2>&1
     - /bin/date >> /home/kibr4830/deploy-son.log 2>&1
     - php -v >> /home/kibr4830/deploy-son.log 2>&1
+    # Yukleme limitlerini gunluge yaz. Kabuk erisimi olmadan sunucunun gercek
+    # degerlerini gormenin tek yolu. (CLI degerleri; web SAPI'sini .user.ini ayarlar.)
+    - php -r 'echo "limitler upload_max_filesize=".ini_get("upload_max_filesize")." post_max_size=".ini_get("post_max_size")." memory_limit=".ini_get("memory_limit")." file_uploads=".ini_get("file_uploads")." upload_tmp_dir=".(ini_get("upload_tmp_dir") ?: sys_get_temp_dir())."\n";' >> /home/kibr4830/deploy-son.log 2>&1
+    # Disk kotasi dolduysa yazmalar sessizce basarisiz olur; onu da gorelim.
+    - ( /usr/bin/quota -s || /bin/df -h /home/kibr4830 ) >> /home/kibr4830/deploy-son.log 2>&1
 
     - /bin/mkdir -p /home/kibr4830/public_html >> /home/kibr4830/deploy-son.log 2>&1
     - /bin/mkdir -p /home/kibr4830/public_html/app >> /home/kibr4830/deploy-son.log 2>&1
@@ -50,6 +55,8 @@ deployment:
 
     - /bin/echo "----- storage iskeleti -----" >> /home/kibr4830/deploy-son.log 2>&1
     - /bin/mkdir -p /home/kibr4830/public_html/storage/app/public >> /home/kibr4830/deploy-son.log 2>&1
+    # Livewire'in gecici yuklemeleri buraya yaziyor (config/livewire.php, 'local' diski).
+    - /bin/mkdir -p /home/kibr4830/public_html/storage/app/private/livewire-tmp >> /home/kibr4830/deploy-son.log 2>&1
     - /bin/mkdir -p /home/kibr4830/public_html/storage/framework/cache/data >> /home/kibr4830/deploy-son.log 2>&1
     - /bin/mkdir -p /home/kibr4830/public_html/storage/framework/sessions >> /home/kibr4830/deploy-son.log 2>&1
     - /bin/mkdir -p /home/kibr4830/public_html/storage/framework/views >> /home/kibr4830/deploy-son.log 2>&1

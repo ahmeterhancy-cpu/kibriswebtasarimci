@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # .user.ini PHP ayar dosyasıdır, düz metin olarak sunulmasın.
+    RewriteRule ^\.user\.ini$ - [F,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
