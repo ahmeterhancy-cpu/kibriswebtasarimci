@@ -1,7 +1,11 @@
 ---
 # cPanel Git Version Control dagitim betigi.
 #
-# BES KURAL (baska projede yanarak ogrenildi, bozmayin):
+# ALTI KURAL (yanarak ogrenildi, bozmayin):
+#   0. cPanel, exit kodu sifirdan farkli olan ILK gorevde butun dagitimi
+#      iptal eder; kalan gorevler hic calismaz, gunluk orada kesilir ve
+#      hicbir uyari cikmaz. Zorunlu olmayan her gorev `|| /bin/true` ya da
+#      `( ... || /bin/echo ... )` ile bitmeli.
 #   1. Her gorev TEK SATIR. Cok satirli komut ayristiriciyi kirar.
 #   2. Metinlerde iki nokta + BOSLUK kullanma. "ENV: VAR" gibi bir echo
 #      dosyayi gecersiz YAML yapar; cPanel deploy'u SESSIZCE dusurur ve
@@ -23,11 +27,19 @@ deployment:
     - /bin/echo "===== DEPLOY BASLADI =====" > /home/kibr4830/deploy-son.log 2>&1
     - /bin/date >> /home/kibr4830/deploy-son.log 2>&1
     - php -v >> /home/kibr4830/deploy-son.log 2>&1
-    # Yukleme limitlerini gunluge yaz. Kabuk erisimi olmadan sunucunun gercek
-    # degerlerini gormenin tek yolu. (CLI degerleri; web SAPI'sini .user.ini ayarlar.)
-    - php -r 'echo "limitler upload_max_filesize=".ini_get("upload_max_filesize")." post_max_size=".ini_get("post_max_size")." memory_limit=".ini_get("memory_limit")." file_uploads=".ini_get("file_uploads")." upload_tmp_dir=".(ini_get("upload_tmp_dir") ?: sys_get_temp_dir())."\n";' >> /home/kibr4830/deploy-son.log 2>&1
+    # ALTINCI KURAL (30 Ara 2026'da yanarak ogrenildi): cPanel, exit kodu
+    # sifirdan farkli olan ILK gorevde butun dagitimi iptal eder ve geri
+    # kalan gorevler hic calismaz. Gunluk o noktada kesilir, uyari cikmaz.
+    # Bu yuzden zorunlu olmayan her gorev `|| /bin/true` ile bitmeli.
+    # Buraya once tirnak ve boru iceren bir `php -r` yazildi; dagitim tam
+    # burada durdu. Tirnaksiz, borusuz, guvenli bicim asagidaki gibi.
+    #
+    # PHP ayarlarinin tamami ayri bir dosyaya. Kabuk erisimi olmadan
+    # sunucunun gercek upload_max_filesize/post_max_size degerlerini
+    # gormenin tek yolu. (CLI degerleri; web SAPI'sini .user.ini ayarlar.)
+    - php -i > /home/kibr4830/php-bilgi.log 2>&1 || /bin/true
     # Disk kotasi dolduysa yazmalar sessizce basarisiz olur; onu da gorelim.
-    - ( /usr/bin/quota -s || /bin/df -h /home/kibr4830 ) >> /home/kibr4830/deploy-son.log 2>&1
+    - /usr/bin/quota -s >> /home/kibr4830/deploy-son.log 2>&1 || /bin/true
 
     - /bin/mkdir -p /home/kibr4830/public_html >> /home/kibr4830/deploy-son.log 2>&1
     - /bin/mkdir -p /home/kibr4830/public_html/app >> /home/kibr4830/deploy-son.log 2>&1
