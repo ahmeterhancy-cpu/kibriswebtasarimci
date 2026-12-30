@@ -99,6 +99,46 @@ class DosyaYuklemeTest extends TestCase
         $this->assertSame(500, $cevap->getStatusCode());
     }
 
+    public function test_cok_uzun_dosya_adi_bastan_reddedilir(): void
+    {
+        // Livewire geçici adı "30 rastgele + -meta + base64(ad) + - + uzanti"
+        // diye kuruyor. base64 adı yaklaşık üçte bir büyüttüğü için ~158
+        // karakterlik bir ad Linux'un 255 bayt sınırını aşıyor; yazma
+        // "File name too long" ile düşüyor ve sessizce yutuluyor.
+        $uzunAd = str_repeat('uzun-proje-gorseli-', 10).'.jpg';
+
+        $this->assertGreaterThan(158, strlen($uzunAd), 'Test verisi sınırın altında kalmış.');
+
+        $istek = Request::create(
+            '/livewire/upload-file',
+            'POST',
+            files: ['files' => [UploadedFile::fake()->image($uzunAd)]],
+        );
+
+        $cagrildi = false;
+        $cevap = (new DosyaYuklemeTanisi)->handle($istek, function () use (&$cagrildi) {
+            $cagrildi = true;
+
+            return new JsonResponse(['paths' => ['x']]);
+        });
+
+        $this->assertFalse($cagrildi, 'Yükleme diske kadar gitmemeliydi.');
+        $this->assertSame(422, $cevap->getStatusCode());
+        $this->assertStringContainsString('çok uzun', $cevap->getData(true)['message']);
+        // Kullanıcıya ne kadar kısaltacağını da söylemeli.
+        $this->assertMatchesRegularExpression('/en az \d+ karakter/u', $cevap->getData(true)['message']);
+    }
+
+    public function test_normal_uzunluktaki_ad_engellenmez(): void
+    {
+        $cevap = (new DosyaYuklemeTanisi)->handle(
+            $this->dosyaliIstek(),
+            fn () => new JsonResponse(['paths' => ['abc-meta-.jpg']]),
+        );
+
+        $this->assertSame(200, $cevap->getStatusCode());
+    }
+
     public function test_basarili_yukleme_oldugu_gibi_gecer(): void
     {
         $cevap = (new DosyaYuklemeTanisi)->handle(

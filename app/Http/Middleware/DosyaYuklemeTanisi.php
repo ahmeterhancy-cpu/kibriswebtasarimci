@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -34,9 +35,21 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DosyaYuklemeTanisi
 {
+    /**
+     * Linux dosya adı sınırı. Livewire geçici dosyayı
+     * `30 karakter rastgele + "-meta" + base64(orijinal ad) + "-" + uzantı`
+     * biçiminde adlandırıyor; base64 adı yaklaşık üçte bir büyüttüğü için
+     * ~158 karakterlik bir orijinal ad bu sınırı aşmaya yetiyor.
+     */
+    private const AD_SINIRI = 255;
+
     public function handle(Request $request, Closure $next): Response
     {
         if ($sorun = $this->istekSorunu($request)) {
+            return $this->hata($sorun, 422);
+        }
+
+        if ($sorun = $this->adSorunu($request)) {
             return $this->hata($sorun, 422);
         }
 
@@ -77,6 +90,41 @@ final class DosyaYuklemeTanisi
             ini_get('upload_max_filesize') ?: 'bilinmiyor',
             ini_get('post_max_size') ?: 'bilinmiyor',
         );
+    }
+
+    /**
+     * Dosya adı, diske yazılamayacak kadar uzunsa yüklemeyi baştan reddet.
+     *
+     * Aksi hâlde yazma "File name too long" ile başarısız oluyor, Livewire
+     * bunu yutuyor ve kullanıcı sebebi hiç öğrenemiyor.
+     */
+    private function adSorunu(Request $request): ?string
+    {
+        foreach ($request->allFiles() as $dosyalar) {
+            foreach (is_array($dosyalar) ? $dosyalar : [$dosyalar] as $dosya) {
+                $gecici = TemporaryUploadedFile::generateHashNameWithOriginalNameEmbedded($dosya);
+
+                if (strlen($gecici) <= self::AD_SINIRI) {
+                    continue;
+                }
+
+                $ad = $dosya->getClientOriginalName();
+
+                // Ne kadar kısaltması gerektiğini söyle; "çok uzun" tek
+                // başına kullanıcıya iş görmüyor.
+                $fazla = (int) ceil((strlen($gecici) - self::AD_SINIRI) * 3 / 4);
+
+                return sprintf(
+                    'Dosya adı çok uzun: "%s…" (%d karakter). Sunucu bu adla '.
+                    'kaydedemiyor. Adı en az %d karakter kısaltıp tekrar yükleyin.',
+                    mb_substr($ad, 0, 40),
+                    mb_strlen($ad),
+                    $fazla,
+                );
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -121,7 +169,8 @@ final class DosyaYuklemeTanisi
         $durum = match (true) {
             ! is_dir($kok) => 'klasör yok ve oluşturulamadı',
             ! is_writable($kok) => 'klasör var ama yazma izni yok',
-            default => 'klasör yazılabilir görünüyor — büyük ihtimalle disk kotası dolu',
+            default => 'klasör yazılabilir görünüyor — disk kotası, dosya '.
+                'sayısı sınırı ya da dosya adı uzunluğu olabilir',
         };
 
         $mesaj = sprintf(' Disk "%s", klasör "%s": %s.', $disk, $kok, $durum);

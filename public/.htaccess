@@ -5,7 +5,9 @@
 
     RewriteEngine On
 
-    # .user.ini PHP ayar dosyasıdır, düz metin olarak sunulmasın.
+    # .user.ini PHP yapılandırma dosyasıdır; Apache .ht* dışındaki nokta
+    # dosyalarını kendiliğinden gizlemez. Sunucuya biri eklenirse düz metin
+    # olarak sunulmasın.
     RewriteRule ^\.user\.ini$ - [F,L]
 
     # Handle Authorization Header

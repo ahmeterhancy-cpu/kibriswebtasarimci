@@ -71,9 +71,9 @@ return [
         // ve yüklenmekte olan her dosya 24 saat boyunca /storage/livewire-tmp/
         // altından indirilebilir hâlde durur.
         'disk' => 'local',
-        // Panelde en büyük alan 4 MB (WorkForm kapak/galeri). Üstüne pay
-        // bırakıldı; PHP'nin upload_max_filesize'ı bundan küçük olmamalı,
-        // yoksa dosya sunucuya hiç ulaşmaz. Bkz. public/.user.ini
+        // Panelde en büyük alan 4 MB (WorkForm kapak/galeri); üstüne pay
+        // bırakıldı. Canlı sunucunun PHP sınırları çok daha bol (256M),
+        // yani sınırı belirleyen yer burası.
         'rules' => ['required', 'file', 'max:8192'],
         'directory' => null,   // Example: 'tmp'                      | Default: 'livewire-tmp'
         // Yükleme sessizce başarısız olduğunda Livewire boş yol kaydeder ve
