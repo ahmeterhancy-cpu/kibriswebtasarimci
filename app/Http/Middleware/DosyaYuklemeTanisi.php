@@ -46,17 +46,17 @@ final class DosyaYuklemeTanisi
     public function handle(Request $request, Closure $next): Response
     {
         if ($sorun = $this->istekSorunu($request)) {
-            return $this->hata($sorun, 422);
+            return $this->hata($sorun);
         }
 
         if ($sorun = $this->adSorunu($request)) {
-            return $this->hata($sorun, 422);
+            return $this->hata($sorun);
         }
 
         $response = $next($request);
 
         if ($sorun = $this->cevapSorunu($response)) {
-            return $this->hata($sorun, 500);
+            return $this->hata($sorun);
         }
 
         return $response;
@@ -180,9 +180,25 @@ final class DosyaYuklemeTanisi
         return $mesaj;
     }
 
-    private function hata(string $mesaj, int $kod): JsonResponse
+    /**
+     * Cevabı Laravel'in doğrulama hatası biçiminde döndür.
+     *
+     * ZORUNLU: Livewire'ın `_uploadErrored`'ı gövdeyi okurken doğrudan
+     * `json_decode($govde, true)['errors']` yapıyor (WithFileUploads.php:82).
+     * Düz bir `{"message": ...}` dönersek orada `Undefined array key
+     * "errors"` ile patlıyor ve kullanıcı yazdığımız açıklamayı hiç
+     * göremiyor — yükleme kutusu "Yükleniyor"da asılı kalıyor.
+     *
+     * Anahtar `files.0` olmalı: Livewire tek dosyada `files.0`, çoklu
+     * yüklemede `files` bölümünü alan adıyla değiştiriyor; bu anahtar
+     * ikisinde de doğru yere bağlanıyor.
+     */
+    private function hata(string $mesaj): JsonResponse
     {
-        return response()->json(['message' => $mesaj], $kod);
+        return response()->json([
+            'message' => $mesaj,
+            'errors' => ['files.0' => [$mesaj]],
+        ], 422);
     }
 
     private function okunur(int $bayt): string

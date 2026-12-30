@@ -78,7 +78,7 @@ class DosyaYuklemeTest extends TestCase
             fn () => new JsonResponse(['paths' => ['']]),
         );
 
-        $this->assertSame(500, $cevap->getStatusCode());
+        $this->assertSame(422, $cevap->getStatusCode());
         $mesaj = $cevap->getData(true)['message'];
 
         $this->assertStringContainsString('yazılamadı', $mesaj);
@@ -96,7 +96,7 @@ class DosyaYuklemeTest extends TestCase
             fn () => new JsonResponse(['paths' => []]),
         );
 
-        $this->assertSame(500, $cevap->getStatusCode());
+        $this->assertSame(422, $cevap->getStatusCode());
     }
 
     public function test_cok_uzun_dosya_adi_bastan_reddedilir(): void
@@ -148,6 +148,29 @@ class DosyaYuklemeTest extends TestCase
 
         $this->assertSame(200, $cevap->getStatusCode());
         $this->assertSame(['abc-meta-.jpg'], $cevap->getData(true)['paths']);
+    }
+
+    public function test_hata_cevabi_livewire_in_okuyabildigi_bicimde_doner(): void
+    {
+        // Livewire'ın _uploadErrored'ı gövdeyi birebir şöyle okuyor
+        // (WithFileUploads.php:82):
+        //     json_decode($errorsInJson, true)['errors']
+        // Düz bir {"message": ...} dönersek orada "Undefined array key
+        // errors" ile patlıyor; kullanıcı mesajı hiç görmüyor ve yükleme
+        // kutusu "Yükleniyor"da asılı kalıyor. Canlıda bir kez yaşandı.
+        $cevap = (new DosyaYuklemeTanisi)->handle(
+            $this->dosyaliIstek(),
+            fn () => new JsonResponse(['paths' => ['']]),
+        );
+
+        $govde = json_decode($cevap->getContent(), true);
+
+        $this->assertArrayHasKey('errors', $govde);
+        // Livewire tek dosyada `files.0`, çokluda `files` bölümünü alan
+        // adıyla değiştiriyor; bu anahtar ikisinde de doğru yere bağlanır.
+        $this->assertArrayHasKey('files.0', $govde['errors']);
+        $this->assertIsArray($govde['errors']['files.0']);
+        $this->assertNotEmpty($govde['errors']['files.0'][0]);
     }
 
     private function dosyaliIstek(): Request
